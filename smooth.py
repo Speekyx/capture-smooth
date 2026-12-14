@@ -447,6 +447,19 @@ class Worker(threading.Thread):
             self.error = repr(e)
             self.state.running = False
 
+    def screen_fit(self, k_auto, k_wanted, period):
+        """When the automatic multiplier has to go below the chosen one, prefer a frame rate the screen's refresh
+        rate divides: on a 120 Hz screen without FreeSync / G-Sync, 90 fps judders while 60 fps stays even. If
+        none of the lower ones divides it (144 Hz), keep what the card can hold."""
+        if k_auto >= k_wanted or period <= 0:
+            return k_auto
+        hz = getattr(self.display, "refresh", 0) or 0
+        for k in range(k_auto, 1, -1):
+            r = hz * period / k  # screen refreshes per shown frame
+            if r >= 0.98 and abs(r - round(r)) < 0.03:
+                return k
+        return k_auto
+
     def loop(self):
         eng = self.engine
         last_seq = 0
@@ -545,8 +558,8 @@ class Worker(threading.Thread):
                     k_auto = min(k, fit_up)
             else:
                 k_auto = k
-            self.state.mult_eff = k_auto
-            k = k_auto
+            k = self.screen_fit(k_auto, k, period)
+            self.state.mult_eff = k
 
             # In-betweens first: the real frame is only shown after them, so it can wait.
             probe.mark()
@@ -1111,6 +1124,8 @@ def make_engine(kind, src_size, work, scale, vfg_quality="moyenne"):
         from engines import DmlEngine
         eng = DmlEngine(src_size, work, scale)
         eng.warmup()
+        if eng.gpu:
+            print(f"DirectML sur {eng.gpu}{' (images gardées sur la carte)' if eng.on_card else ''}")
         return eng
     except Exception as e:
         reasons.append(f"DirectML : {e}")

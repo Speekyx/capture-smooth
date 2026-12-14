@@ -548,11 +548,21 @@ class DmlEngine:
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         opts.enable_mem_pattern = False  # required by DirectML
         opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-        self.sess = ort.InferenceSession(str(path), opts, providers=["DmlExecutionProvider"])
+        # The real graphics card, not the processor's (Ryzen 7000/9000, Intel): see gpus.py.
+        self.dev, self.gpu = 0, ""
+        if sys.platform == "win32":
+            from gpus import best_adapter
+            self.dev, self.gpu = best_adapter()
+        providers = [("DmlExecutionProvider", {"device_id": str(self.dev)})]
+        self.sess = ort.InferenceSession(str(path), opts, providers=providers)
         if "DmlExecutionProvider" not in self.sess.get_providers():
             raise RuntimeError("DirectML indisponible sur cette machine.")
-        self.post = ort.InferenceSession(str(models / post_name(self.W, self.H)), opts,
-                                         providers=["DmlExecutionProvider"])
+        self.post = ort.InferenceSession(str(models / post_name(self.W, self.H)), opts, providers=providers)
+        # Frames kept on the graphics card (IOBinding): each captured frame is sent once, instead of twice per
+        # in-between (x4 at 1440p: 7 copies of 11 MB per game frame become 1). Checked against the plain path in
+        # warmup(); off if this ONNX Runtime cannot hold DirectML memory from Python.
+        self.on_card = False  # switched on by warmup() once checked
+        self.io = None
         self.pair = None
         self.tvals = {}
         self.cache = FrameCache()
@@ -589,15 +599,44 @@ class DmlEngine:
         return self.cache.get(f, "tiny", lambda h: cv2.resize(self.cache.get(h, "small", small_gray), (32, 18),
                                                               interpolation=cv2.INTER_AREA).astype(np.float32))
 
+    def card_frame(self, f):
+        """The frame in the graphics card's memory, sent once and kept while it is one of the last frames."""
+        return self.cache.get(f, "dml", lambda h: self.ort.OrtValue.ortvalue_from_numpy(h, "dml", self.dev))
+
     def warmup(self):
         f = np.zeros((self.H, self.W, 3), np.uint8)
         self.set_pair(f, f)
         for t in (0.5, 0.5, 0.5):
             self.interp(t)
         self.real(f)
+        # Same picture with the frames kept on the card as with the plain path, or the plain path stays.
+        try:
+            rng = np.random.default_rng(1)
+            a = rng.integers(0, 256, (self.H, self.W, 3), dtype=np.uint8)
+            b = np.ascontiguousarray(np.roll(a, 6, axis=1))
+            self.set_pair(a, b)
+            ref, ref_real = self.interp(0.5), self.real(b)
+            self.on_card = True
+            self.set_pair(a, b)
+            got, got_real = self.interp(0.5), self.real(b)
+            for x, y in ((got, ref), (got_real, ref_real)):
+                if x.shape != y.shape or np.abs(x.astype(np.int16) - y).max() > 2:
+                    raise RuntimeError("résultat différent")
+        except Exception as e:
+            self.on_card = False
+            print(f"(DirectML : images envoyées à chaque calcul, mode compatible : {e})")
+        self.cache = FrameCache()
+        self.hudcount = None
+        self.set_pair(f, f)
 
     def set_pair(self, prev, cur):
         self.pair = (prev, cur)
+        self.io = None
+        if self.on_card:
+            io = self.sess.io_binding()
+            io.bind_ortvalue_input("frame0", self.card_frame(prev))
+            io.bind_ortvalue_input("frame1", self.card_frame(cur))
+            self.io = io
         sa, sb = self.cache.get(prev, "small", small_gray), self.cache.get(cur, "small", small_gray)
         if self.hudcount is None or self.hudcount.shape != sa.shape:
             self.hudcount = np.zeros(sa.shape, np.float32)
@@ -616,9 +655,25 @@ class DmlEngine:
     def interp(self, t):
         if t not in self.tvals:
             self.tvals[t] = np.array([t], np.float16)
+        if self.io is not None:
+            io = self.io
+            io.bind_cpu_input("t", self.tvals[t])
+            io.bind_cpu_input("sharp", self.sharp)
+            io.bind_cpu_input("hudmask", self.hudmask)
+            io.clear_binding_outputs()
+            io.bind_output("rgba")  # a new buffer each time: the display may still be showing the last one
+            self.sess.run_with_iobinding(io)
+            return io.get_outputs()[0].numpy()
         f0, f1 = self.pair
         return self.sess.run(None, {"frame0": f0, "frame1": f1, "t": self.tvals[t],
                                     "sharp": self.sharp, "hudmask": self.hudmask})[0]
 
     def real(self, cur):
+        if self.on_card:
+            io = self.post.io_binding()
+            io.bind_ortvalue_input("frame", self.card_frame(cur))
+            io.bind_cpu_input("sharp", self.sharp)
+            io.bind_output("rgba")
+            self.post.run_with_iobinding(io)
+            return io.get_outputs()[0].numpy()
         return self.post.run(None, {"frame": cur, "sharp": self.sharp})[0]

@@ -3,6 +3,7 @@
 Returns the command-line options to run with, or None if the window was closed. The last choice is
 remembered in %APPDATA%\\CaptureSmooth\\settings.json.
 """
+import functools
 import json
 import os
 import sys
@@ -36,12 +37,24 @@ def screen_hz():
         return 60
 
 
+@functools.lru_cache(maxsize=1)
+def strong_gpu():
+    """A card that can try x4 with the DirectML engine: 12 GB of video memory or more (Radeon RX 7800 XT and up,
+    RX 9070 / 9070 XT, Arc B580...). The automatic multiplier still lowers it if the card cannot keep up."""
+    try:
+        from gpus import adapters
+        return any(not a[4] and a[3] >= 11.5 * 2**30 for a in adapters())
+    except Exception:
+        return False
+
+
 def multiplier(game, mult):
-    """x2, x3 or x4. Best smoothness for a 30 fps game: x4 (120 fps) with the NVIDIA build on a 120 Hz or faster
-    screen, else x3. A card that cannot hold it uses fewer in-betweens by itself (automatic multiplier)."""
+    """x2, x3 or x4. Best smoothness for a 30 fps game: x4 (120 fps) with the NVIDIA build or a strong card on a
+    120 Hz or faster screen, else x3. A card that cannot hold it uses fewer in-betweens by itself (automatic
+    multiplier, which prefers a frame rate the screen divides: 60 rather than 90 on a 120 Hz screen)."""
     if mult != "max" or game != 30:
         return 2
-    return 4 if nvidia_build() and screen_hz() >= 118 else 3
+    return 4 if (nvidia_build() or strong_gpu()) and screen_hz() >= 118 else 3
 
 
 # Added delay measured with the test picture at 1440p on an RTX 4070 SUPER, in ms.

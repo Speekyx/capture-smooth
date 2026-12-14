@@ -81,7 +81,7 @@ Then press **Lancer le jeu**. Your choices are remembered. Options passed on the
 | 1080p | 30 fps | 120 fps* | 60 fps |
 | 1080p | 60 fps | 120 fps | 120 fps |
 
-\* ×4 with the NVIDIA version on a screen of 120 Hz or more (best on 120 or 240 Hz, or with G-Sync / FreeSync); otherwise ×3, 90 fps. A card that cannot hold it uses fewer frames by itself. Keys 2, 3 and 4 change it in game.
+\* ×4 with the NVIDIA version, or a card with 12 GB of video memory or more (Radeon RX 9070 XT…), on a screen of 120 Hz or more (best on 120 or 240 Hz, or with G-Sync / FreeSync); otherwise ×3, 90 fps. A card that cannot hold it uses fewer frames by itself. Keys 2, 3 and 4 change it in game.
 
 **Keys:** Esc quit · **B original picture (every improvement off, to compare)** · **E picture effects on/off** · Space interpolation on/off · 2 / 3 / 4 multiplier · S sharpening · H HUD protection · F1 or I counter · M sound · F sharp/bilinear scaling · C BT.709/BT.601 colours · D time of each stage · U AI upscaling · N compression clean-up · F2 / F3 sound earlier / later
 
@@ -123,6 +123,16 @@ It is **not shipped with Capture Smooth**: it is NVIDIA's software under NVIDIA'
 6. **Sound (capture card)**: it is delayed automatically to match the picture's measured delay. **F2 / F3** move it 5 ms earlier or later (`--audio-delay` sets that correction at start, `--son-auto non` turns the automatic part off). On a PC whose sound path is slower than the picture (typically 50+ ms through WASAPI shared mode), the sound already comes a little after the picture and is not delayed further. The D key shows which case you are in.
 7. **Sound (PS Remote Play)**: played by the Remote Play app itself, so it does not get the 20–40 ms Capture Smooth adds to the picture and can come slightly early. Capturing Remote Play's sound to delay it (Windows 11 per-process audio capture) is not done yet.
 8. **Optional, not measured yet:** NVIDIA Control Panel → Manage 3D settings → *Vulkan/OpenGL present method* → *Prefer layered on DXGI Swapchain* (drivers 526.47+). It can lower display latency of OpenGL windows like Capture Smooth's and allow VRR in a window, but some users report uneven pacing with it. Capture Smooth's own counters cannot see the gain (it happens in Windows' compositor), so it is neither recommended nor discouraged until it is measured with an external tool.
+
+### AMD Radeon (DirectML edition) and Elgato HD60 X
+
+For example a Radeon RX 9070 XT with an Elgato HD60 X and a PS5.
+
+- **AMD Software: Adrenalin Edition**, *Gaming → Graphics* (globally or for `CaptureSmooth-DirectML.exe`): **AMD Fluid Motion Frames off** (Capture Smooth already makes the in-between frames; both together add latency and artefacts), **Radeon Image Sharpening off** (Capture Smooth sharpens already, S key), **Wait for Vertical Refresh: Off, unless application specifies**, **Enhanced Sync off**. *Display*: **AMD FreeSync on**.
+- **The right graphics card.** On a PC whose processor also has graphics (Ryzen 7000 / 9000, most Intel), the AI runs on the card with the most video memory, whichever screen output is used. Plug the screen into the Radeon anyway, so the picture is shown by it. To choose another card: environment variable `CAPTURE_SMOOTH_GPU` (its number or part of its name; `python gpus.py` lists them).
+- **120 fps (×4)** is offered on a 120 Hz or faster screen with a card that has 12 GB of video memory or more. If the card cannot keep up, it uses fewer frames by itself and prefers a rate the screen divides (60 rather than 90 fps on a 120 Hz screen without FreeSync).
+- **Frames kept on the card.** Each captured frame is sent to the graphics card once and reused for every in-between (before: twice per in-between). It is checked at start-up against the previous method; if this ONNX Runtime cannot do it, the app keeps the previous method by itself.
+- **HD60 X**: close **Elgato Studio / 4K Capture Utility / Camera Hub** first. On the PS5, *Video Output*: 1440p or 1080p (the HD60 X captures 1440p at 60 fps and 1080p at 60 fps), **60 Hz**, **HDR off**, **VRR off**. If the PS5 does not offer 1440p, set the HD60 X's EDID to *internal* in Elgato's software (or plug a 1440p screen into its HDMI out).
 
 ## Options
 
@@ -206,7 +216,7 @@ Aucun droit administrateur nécessaire. Les deux versions qu'il peut installer :
 
 Sans Internet sur le PC de jeu, prends les installateurs complets dans la [release](../../releases/latest) (pour NVIDIA : le `Setup.exe` et ses deux `.bin` dans le même dossier).
 
-**Fluidité maximale** affiche un jeu 30 fps en **120 fps** (×4) avec la version NVIDIA et un écran de 120 Hz ou plus (idéal en 120 ou 240 Hz, ou avec G-Sync / FreeSync), sinon en 90 fps (×3). Les touches 2, 3 et 4 changent le multiplicateur en jeu.
+**Fluidité maximale** affiche un jeu 30 fps en **120 fps** (×4) avec la version NVIDIA, ou une carte de 12 Go de mémoire vidéo ou plus (Radeon RX 9070 XT…), et un écran de 120 Hz ou plus (idéal en 120 ou 240 Hz, ou avec G-Sync / FreeSync), sinon en 90 fps (×3). Les touches 2, 3 et 4 changent le multiplicateur en jeu.
 
 > **« Windows a protégé votre ordinateur » ?** L'exe n'est pas signé (un certificat est payant), donc Windows SmartScreen prévient au premier lancement. Clique sur **Informations complémentaires → Exécuter quand même**. Tout le code source est dans ce dépôt.
 
@@ -244,6 +254,12 @@ Clique sur **Lancer le jeu** : tes choix sont mémorisés.
   Les trois coûtent environ 0,13 ms par image.
 - **NVIDIA Frame Generation** (cartes RTX, version NVIDIA) : dans la fenêtre de réglages, le bouton **Télécharger…** propose la génération d'images de NVIDIA, plus fidèle que RIFE et environ 3 ms plus rapide par image. Ce module appartient à NVIDIA et n'est pas fourni avec Capture Smooth : il est téléchargé depuis le site de NVIDIA (416 Mo) après acceptation de la licence NVIDIA, et rangé dans `%LOCALAPPDATA%\CaptureSmooth\nvidia-vfx` (supprime ce dossier pour l'enlever).
 - **Capture brute** (version NVIDIA) : le boîtier est lu sans conversion par le processeur, et les couleurs sont converties sur la carte graphique (environ un cœur de processeur libéré). Si ça ne marche pas avec ton boîtier, l'app revient toute seule à l'ancienne méthode ; tu peux aussi la forcer avec `--capture opencv`.
+- **Carte AMD Radeon (version DirectML) et Elgato HD60 X** (par exemple une RX 9070 XT) :
+  - Dans **AMD Software: Adrenalin Edition**, *Jeux → Graphiques* (pour tout, ou pour `CaptureSmooth-DirectML.exe`) : **AMD Fluid Motion Frames désactivé** (Capture Smooth crée déjà les images intermédiaires ; les deux ensemble ajoutent du retard et des défauts), **Radeon Image Sharpening désactivé** (Capture Smooth s'en charge, touche S), **Attendre la synchronisation verticale : désactivée, sauf si l'application le spécifie**, **Enhanced Sync désactivé**. *Affichage* : **AMD FreeSync activé**.
+  - **La bonne carte graphique** : si le processeur a aussi une partie graphique (Ryzen 7000 / 9000, la plupart des Intel), l'IA tourne sur la carte qui a le plus de mémoire vidéo. Branche quand même l'écran sur la Radeon. Pour en choisir une autre : variable d'environnement `CAPTURE_SMOOTH_GPU` (son numéro ou une partie de son nom ; `python gpus.py` les liste).
+  - **120 fps (×4)** est proposé avec un écran de 120 Hz ou plus et une carte de 12 Go de mémoire vidéo ou plus. Si la carte ne suit pas, elle passe toute seule à moins d'images, de préférence à une cadence que l'écran divise (60 plutôt que 90 fps sur un écran 120 Hz sans FreeSync).
+  - **Images gardées sur la carte** : chaque image capturée est envoyée une seule fois à la carte graphique et resservie pour toutes les images intermédiaires (avant : deux envois par image intermédiaire). C'est vérifié au démarrage ; si ONNX Runtime ne le permet pas, l'appli garde l'ancienne méthode toute seule.
+  - **HD60 X** : ferme **Elgato Studio / 4K Capture Utility / Camera Hub** avant. Sur la PS5, *Sortie vidéo* : 1440p ou 1080p (le HD60 X capture le 1440p et le 1080p à 60 fps), **60 Hz**, **HDR désactivé**, **VRR désactivé**.
 - **Barre des tâches :** l'appli la cache pendant qu'elle tourne. Si elle reste cachée après un plantage, lance `Reafficher la barre des taches.cmd`.
 
 ## Credits and licences
