@@ -182,6 +182,7 @@ pip install onnxruntime-directml                                         # or th
 python smooth.py --res 1440p --x 3
 ```
 
+- AMD or Intel card: double-click `Lancer (carte AMD ou Intel).cmd`. It installs the modules once (without PyTorch), lists the graphics cards DirectML sees and opens the settings window.
 - `tools/export_onnx.py` rebuilds the ONNX models from `models/flownet_v4.6.pkl`.
 - `tools/cadence_check.py recording.mp4` runs a recording (e.g. PS Remote Play captured at 60 fps) through the app's repeated-frame and scene-cut decisions and reports the real frame rate it finds.
 - `build.ps1` builds both releases with PyInstaller.
@@ -260,6 +261,7 @@ Clique sur **Lancer le jeu** : tes choix sont mémorisés.
   - **120 fps (×4)** est proposé avec un écran de 120 Hz ou plus et une carte de 12 Go de mémoire vidéo ou plus. Si la carte ne suit pas, elle passe toute seule à moins d'images, de préférence à une cadence que l'écran divise (60 plutôt que 90 fps sur un écran 120 Hz sans FreeSync).
   - **Images gardées sur la carte** : chaque image capturée est envoyée une seule fois à la carte graphique et resservie pour toutes les images intermédiaires (avant : deux envois par image intermédiaire). C'est vérifié au démarrage ; si ONNX Runtime ne le permet pas, l'appli garde l'ancienne méthode toute seule.
   - **HD60 X** : ferme **Elgato Studio / 4K Capture Utility / Camera Hub** avant. Sur la PS5, *Sortie vidéo* : 1440p ou 1080p (le HD60 X capture le 1440p et le 1080p à 60 fps), **60 Hz**, **HDR désactivé**, **VRR désactivé**.
+  - **Depuis le code source** : double-clique sur `Lancer (carte AMD ou Intel).cmd`. Il installe les modules une seule fois (sans PyTorch), affiche les cartes graphiques vues par DirectML et ouvre la fenêtre de réglages.
 - **Barre des tâches :** l'appli la cache pendant qu'elle tourne. Si elle reste cachée après un plantage, lance `Reafficher la barre des taches.cmd`.
 
 ## Credits and licences
